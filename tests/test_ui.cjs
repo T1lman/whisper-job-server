@@ -74,7 +74,28 @@ test('retains job labels and download controls', () => {
   assert.ok(cards[0].innerHTML.includes('Model: Parakeet Unified'));
   assert.ok(cards[0].innerHTML.includes('href="/download/synthetic/without"'));
   assert.ok(cards[0].innerHTML.includes('href="/download/synthetic/with"'));
-  assert.ok(cards[0].innerHTML.includes("removeJob('synthetic')"));
+  assert.ok(cards[0].innerHTML.includes('data-job-id="synthetic" onclick="removeJob(this.dataset.jobId)"'));
+});
+
+test('escapes and encodes malicious job ids and clamps progress values', () => {
+  const { context, cards } = loadUI();
+  const badId = 'bad\'"<img src=x onerror=1>#?';
+  context.renderJobs({
+    [badId]: {
+      original_filename: 'tone.wav', mode: 'one', language: 'en', model: 'parakeet', status: 'done',
+    },
+    proc: {
+      original_filename: 'tone.wav', mode: 'one', language: 'en', model: 'parakeet',
+      status: 'processing', progress: '50%"><img src=x onerror=1>', eta: 5,
+    },
+  });
+  assert.equal(cards.length, 2);
+  assert.ok(!cards[0].innerHTML.includes('<img'));
+  assert.ok(cards[0].innerHTML.includes(`/download/${encodeURIComponent(badId).replaceAll("'", '&#39;')}/without`));
+  assert.ok(cards[0].innerHTML.includes('data-job-id="bad&#39;&quot;&lt;img src=x onerror=1&gt;#?"'));
+  assert.ok(!cards[1].innerHTML.includes('<img'));
+  assert.ok(cards[1].innerHTML.includes('style="width: 0%"'));
+  assert.ok(cards[1].innerHTML.includes('>0%<'));
 });
 
 test('falls back to job id when original_filename and input_file are missing or empty', () => {
