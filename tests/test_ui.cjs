@@ -86,10 +86,10 @@ test('falls back to job id when original_filename and input_file are missing or 
     job4: { input_file: 'jobs/abc/audio.wav', mode: 'one', language: 'en', model: 'whisper', status: 'done' },
   });
   assert.equal(cards.length, 4);
-  assert.ok(cards[0].innerHTML.includes('job1'));
-  assert.ok(cards[1].innerHTML.includes('job2'));
-  assert.ok(cards[2].innerHTML.includes('clip.wav'));
-  assert.ok(cards[3].innerHTML.includes('audio.wav'));
+  assert.ok(cards[0].innerHTML.includes('>job1</div>'));
+  assert.ok(cards[1].innerHTML.includes('>job2</div>'));
+  assert.ok(cards[2].innerHTML.includes('>clip.wav</div>'));
+  assert.ok(cards[3].innerHTML.includes('>audio.wav</div>'));
 });
 
 test('switches to Whisper for German and back to Parakeet for English', () => {
