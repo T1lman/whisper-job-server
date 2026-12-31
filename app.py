@@ -1877,8 +1877,8 @@ def index():
         let card = document.createElement("div");
         card.className = "p-4 border border-gray-300 dark:border-gray-700 rounded shadow-sm";
         card.id = "job-" + job.id;
-        let filename = job.original_filename || job.input_file.split(/(\\|\/)/g).pop();
-        if (filename.startsWith('jobs/')) filename = filename.split('/').pop();
+        const fallbackName = (job.input_file || "").split(/[/\\]/).pop();
+        const filename = job.original_filename || fallbackName || job.id;
         let statusText = (job.status === "pending") ? "Queued" : job.status;
         let html = `<div class="font-semibold text-lg">${escapeHTML(filename)}</div>
                     <div class="text-sm text-gray-600 dark:text-gray-400">Mode: ${escapeHTML(modeMapping[job.mode] || job.mode)}</div>

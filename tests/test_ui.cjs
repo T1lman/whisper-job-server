@@ -77,6 +77,21 @@ test('retains job labels and download controls', () => {
   assert.ok(cards[0].innerHTML.includes("removeJob('synthetic')"));
 });
 
+test('falls back to job id when original_filename and input_file are missing or empty', () => {
+  const { context, cards } = loadUI();
+  context.renderJobs({
+    job1: { mode: 'one', language: 'en', model: 'whisper', status: 'failed' },
+    job2: { original_filename: '', input_file: '', mode: 'one', language: 'en', model: 'whisper', status: 'failed' },
+    job3: { input_file: 'C:\\uploads\\clip.wav', mode: 'one', language: 'en', model: 'whisper', status: 'done' },
+    job4: { input_file: 'jobs/abc/audio.wav', mode: 'one', language: 'en', model: 'whisper', status: 'done' },
+  });
+  assert.equal(cards.length, 4);
+  assert.ok(cards[0].innerHTML.includes('>job1</div>'));
+  assert.ok(cards[1].innerHTML.includes('>job2</div>'));
+  assert.ok(cards[2].innerHTML.includes('>clip.wav</div>'));
+  assert.ok(cards[3].innerHTML.includes('>audio.wav</div>'));
+});
+
 test('switches to Whisper for German and back to Parakeet for English', () => {
   const { context, elements, parakeetOption } = loadUI();
   elements.language.value = 'de';
