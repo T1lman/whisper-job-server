@@ -1888,7 +1888,7 @@ def index():
                     <div class="text-sm text-gray-600 dark:text-gray-400">Model: ${escapeHTML(modelMapping[job.model] || job.model)}</div>
                     <div class="mt-2"><strong>Status:</strong> ${escapeHTML(statusText)}</div>`;
         if (job.status === "processing") {
-          let pct = job.progress || 0;
+          let pct = Math.min(100, Math.max(0, Number(job.progress) || 0));
           const etaText = job.eta == null ? "calculating..." :
             job.eta <= 1 ? "finishing up..." : formatHMS(job.eta);
           html += `<div class="mt-2 flex items-center space-x-2">
@@ -1905,22 +1905,25 @@ def index():
                    <div class="mt-1 text-sm">Estimated finish in: ${formatHMS(job.etaFromNow)}</div>`;
         }
         if (job.status === "done") {
+          const encodedId = escapeHTML(encodeURIComponent(job.id));
+          const safeId = escapeHTML(job.id);
           html += `<div class="mt-2"><strong>Progress:</strong> 100%</div>
                    <div class="mt-1">
-                     <a href="/download/${job.id}/without" class="text-blue-600 dark:text-blue-400 hover:underline">Download without timestamps</a>
+                     <a href="/download/${encodedId}/without" class="text-blue-600 dark:text-blue-400 hover:underline">Download without timestamps</a>
                    </div>
                    <div>
-                     <a href="/download/${job.id}/with" class="text-blue-600 dark:text-blue-400 hover:underline">Download with timestamps</a>
+                     <a href="/download/${encodedId}/with" class="text-blue-600 dark:text-blue-400 hover:underline">Download with timestamps</a>
                    </div>
                    <div>
-                     <button onclick="removeJob('${job.id}')" class="mt-2 px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700">Remove Job</button>
+                     <button data-job-id="${safeId}" onclick="removeJob(this.dataset.jobId)" class="mt-2 px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700">Remove Job</button>
                    </div>`;
         }
         if (["failed", "cancelled"].includes(job.status)) {
+          const safeId = escapeHTML(job.id);
           if (job.error) html += `<div class="mt-2 text-red-400"><strong>Error:</strong> ${escapeHTML(job.error)}</div>`;
           html += `<div>
-                     <button onclick="removeJob('${job.id}')" class="mt-2 px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700">Remove Job</button>
-                     <button onclick="restartJob('${job.id}')" class="mt-2 ml-2 px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">Restart Job</button>
+                     <button data-job-id="${safeId}" onclick="removeJob(this.dataset.jobId)" class="mt-2 px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700">Remove Job</button>
+                     <button data-job-id="${safeId}" onclick="restartJob(this.dataset.jobId)" class="mt-2 ml-2 px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">Restart Job</button>
                    </div>`;
         }
         if (job.status === "deleting") {
@@ -1953,7 +1956,7 @@ def index():
     async function removeJob(jobId) {
       if (!confirm('Are you sure you want to remove this job?')) return;
       try {
-        const response = await fetchWithToken('/remove/' + jobId);
+        const response = await fetchWithToken('/remove/' + encodeURIComponent(jobId));
         if (!response.ok) {
           const error = await response.text();
           console.error('Failed to remove job:', error);
@@ -1967,7 +1970,7 @@ def index():
     async function restartJob(jobId) {
       if (!confirm('Are you sure you want to restart this failed job?')) return;
       try {
-        const response = await fetchWithToken('/restart/' + jobId);
+        const response = await fetchWithToken('/restart/' + encodeURIComponent(jobId));
         if (!response.ok) {
           const error = await response.text();
           console.error('Failed to restart job:', error);
