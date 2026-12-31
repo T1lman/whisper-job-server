@@ -1261,7 +1261,13 @@ def safe_display_name(filename: str | None) -> str:
     """Reduce a client-supplied filename to a basename made of plain characters."""
     base = (filename or "").replace("\\", "/").rsplit("/", 1)[-1]
     cleaned = re.sub(r"[^A-Za-z0-9._ -]", "_", base).strip(" .")
-    return cleaned[:100] or "upload"
+    if not cleaned:
+        return "upload"
+    if len(cleaned) <= 100:
+        return cleaned
+    stem, ext = os.path.splitext(cleaned)
+    truncated_stem = stem[: max(1, 100 - len(ext))].rstrip(" .")
+    return f"{truncated_stem}{ext}" if truncated_stem else cleaned[:100]
 
 
 def upload_extension(filename: str | None) -> str:
@@ -2195,7 +2201,8 @@ def download_file(job_id: str, file_type: str):
     file_path = job["result_files"][file_type]
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
-    base_name = os.path.splitext(job.get("original_filename") or os.path.basename(job["input_file"]))[0]
+    raw_name = (job.get("original_filename") or "").strip() or os.path.basename(job.get("input_file") or "")
+    base_name = os.path.splitext(raw_name)[0].strip() or job_id
     dl_name = f"{base_name}_transcription.txt" if file_type == "without" else f"{base_name}_transcription_timestamps.txt"
     return FileResponse(file_path, media_type="text/plain", filename=dl_name)
 

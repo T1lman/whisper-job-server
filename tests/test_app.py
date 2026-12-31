@@ -733,6 +733,87 @@ def test_download_reports_invalid_type_missing_file_and_timestamp_filename(fake_
     assert "not found" in missing.json()["detail"].lower()
 
 
+@pytest.mark.parametrize(
+    ("raw_name", "expected"),
+    [
+        ("2026.12.30_" + "a" * 95 + ".wav", "2026.12.30_" + "a" * 85 + ".wav"),
+        ("a" * 95 + ". . ." + "b" * 10 + ".wav", "a" * 95 + ".wav"),
+        ("a" * 95 + "   " + "b" * 10 + ".wav", "a" * 95 + ".wav"),
+        ("a" * 120, "a" * 100),
+        ("a." + "b" * 105, "a." + "b" * 105),
+        ("2026.12.30_clip.wav", "2026.12.30_clip.wav"),
+        (None, "upload"),
+        ("...", "upload"),
+    ],
+)
+def test_safe_display_name_preserves_extension_on_long_names(app, raw_name, expected):
+    assert app.safe_display_name(raw_name) == expected
+
+
+def test_download_preserves_full_stem_for_long_dotted_filename(app, client):
+    long_name = "2026.12.30_" + "a" * 95 + ".wav"
+    expected_stem = "2026.12.30_" + "a" * 85
+    job_id = upload(client, filename=long_name).json()["job_id"]
+    job = dict(app.jobs[job_id])
+    assert job["original_filename"] == f"{expected_stem}.wav"
+    assert len(job["original_filename"]) == 100
+
+    job_dir = os.path.join(app.JOB_BASE, job_id)
+    without_path = os.path.join(job_dir, "output_without_timestamps.txt")
+    with_path = os.path.join(job_dir, "output_with_timestamps.txt")
+    with open(without_path, "w", encoding="utf-8") as f:
+        f.write("transcript")
+    with open(with_path, "w", encoding="utf-8") as f:
+        f.write("[00:00] transcript")
+
+    job["status"] = "done"
+    job["result_files"] = {"without": without_path, "with": with_path}
+    app.jobs[job_id] = job
+
+    without = client.get(f"/download/{job_id}/without")
+    assert without.status_code == 200
+    assert f'filename="{expected_stem}_transcription.txt"' in without.headers["content-disposition"]
+
+    with_ts = client.get(f"/download/{job_id}/with")
+    assert with_ts.status_code == 200
+    assert f'filename="{expected_stem}_transcription_timestamps.txt"' in with_ts.headers["content-disposition"]
+
+
+def test_download_falls_back_to_job_id_when_filenames_are_empty(app, client):
+    job_id = "orphan-done-job"
+    job_dir = os.path.join(app.JOB_BASE, job_id)
+    os.makedirs(job_dir)
+    without_path = os.path.join(job_dir, "output_without_timestamps.txt")
+    with_path = os.path.join(job_dir, "output_with_timestamps.txt")
+    with open(without_path, "w", encoding="utf-8") as f:
+        f.write("transcript")
+    with open(with_path, "w", encoding="utf-8") as f:
+        f.write("[00:00] transcript")
+
+    loaded = app.load_jobs_from_disk()
+    assert loaded[job_id]["status"] == "done"
+    assert loaded[job_id]["input_file"] == ""
+    assert "original_filename" not in loaded[job_id]
+    app.jobs[job_id] = loaded[job_id]
+
+    without = client.get(f"/download/{job_id}/without")
+    assert without.status_code == 200
+    assert f'filename="{job_id}_transcription.txt"' in without.headers["content-disposition"]
+
+    with_ts = client.get(f"/download/{job_id}/with")
+    assert with_ts.status_code == 200
+    assert f'filename="{job_id}_transcription_timestamps.txt"' in with_ts.headers["content-disposition"]
+
+    app.jobs[job_id] = {
+        **loaded[job_id],
+        "original_filename": "",
+        "input_file": "",
+    }
+    empty_without = client.get(f"/download/{job_id}/without")
+    assert empty_without.status_code == 200
+    assert f'filename="{job_id}_transcription.txt"' in empty_without.headers["content-disposition"]
+
+
 def test_remove_deletes_a_real_job_and_its_folder(app, client):
     job_id = upload(client).json()["job_id"]
     job_dir = os.path.join(app.JOB_BASE, job_id)
